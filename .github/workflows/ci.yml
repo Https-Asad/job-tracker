@@ -26,20 +26,18 @@ jobs:
           npm ci
           npm test
 
-      - name: Frontend build
+      - name: Frontend lint
         working-directory: client
         run: |
           npm ci
-          npm run build
+          npm run lint
+
+      - name: Frontend build
+        working-directory: client
+        run: npm run build
 
       - name: Build backend Docker image
         run: docker build -t job-tracker-backend ./server
 
       - name: Build frontend Docker image
         run: docker build -t job-tracker-frontend ./client
-
-       - name: Frontend lint
-        working-directory: client
-        run: |
-          npm ci
-          npm run lint
