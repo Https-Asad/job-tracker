@@ -37,3 +37,9 @@ jobs:
 
       - name: Build frontend Docker image
         run: docker build -t job-tracker-frontend ./client
+
+       - name: Frontend lint
+        working-directory: client
+        run: |
+          npm ci
+          npm run lint
