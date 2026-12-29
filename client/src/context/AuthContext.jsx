@@ -1,8 +1,6 @@
-
-import { createContext, useState } from "react";
+import { useState } from "react";
+import { AuthContext } from "./authContext";
 import { loginUser } from "../services/authService";
-
-export const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(() => {
@@ -12,7 +10,6 @@ export const AuthProvider = ({ children }) => {
 
     const [loading, setLoading] = useState(false);
 
-   
     const login = async (credentials) => {
         setLoading(true);
 
@@ -36,7 +33,6 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-  
     const logout = () => {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
@@ -44,9 +40,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider
-            value={{ user, login, logout, loading }}
-        >
+        <AuthContext.Provider value={{ user, login, logout, loading }}>
             {children}
         </AuthContext.Provider>
     );
