@@ -1,5 +1,26 @@
 
+import { downloadJobCV } from "../../services/jobService";
+
 const JobCard = ({ job, onEdit, onDelete }) => {
+    const handleViewCV = async () => {
+        const cvWindow = window.open("about:blank", "_blank");
+
+        if (!cvWindow) {
+            window.alert("Please allow pop-ups to view your CV.");
+            return;
+        }
+
+        try {
+            const cvBlob = await downloadJobCV(job._id);
+            const cvUrl = URL.createObjectURL(cvBlob);
+            cvWindow.location.href = cvUrl;
+            window.setTimeout(() => URL.revokeObjectURL(cvUrl), 60_000);
+        } catch (error) {
+            cvWindow.close();
+            window.alert(error.response?.data?.message || "Could not open this CV.");
+        }
+    };
+
     return (
         <div className="border border-[#E5DED3] rounded-xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 
@@ -15,6 +36,16 @@ const JobCard = ({ job, onEdit, onDelete }) => {
                 <p className="text-xs text-[#82786E] mt-2">
                     CV: {job.cvVersion || "Not specified"}
                 </p>
+
+                {job.cvFile && (
+                    <button
+                        type="button"
+                        onClick={handleViewCV}
+                        className="text-sm font-semibold text-[#254D3C] underline underline-offset-2 mt-2"
+                    >
+                        View CV: {job.cvFile.originalName}
+                    </button>
+                )}
 
                 {job.followUpDate && (
                     <p className="text-xs text-[#82786E] mt-1">

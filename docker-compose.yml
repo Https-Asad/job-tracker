@@ -6,7 +6,7 @@ services:
     ports:
       - "5000:5000"
     env_file:
-      - ./server/.env
+      - ./server/.env.docker
     depends_on:
       - mongo
     restart: unless-stopped
@@ -30,4 +30,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  mongo_data:
+  - ./server/uploads:/app/uploads

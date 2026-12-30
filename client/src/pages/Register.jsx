@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 import { registerUser } from "../services/authService";
+import { Link } from "react-router-dom";
 
 const Register = () => {
     const [formData, setFormData] = useState({
@@ -142,9 +143,12 @@ const Register = () => {
 
                 <p className="text-center text-sm text-[#82786E] mt-7">
                     Already have an account?{" "}
-                    <a href="/login" className="text-[#254D3C] font-semibold hover:underline">
+                    <Link
+                        to="/login"
+                        className="text-[#254D3C] font-semibold hover:underline"
+                    >
                         Sign in
-                    </a>
+                    </Link>
                 </p>
 
             </div>

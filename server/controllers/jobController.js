@@ -1,5 +1,7 @@
 
 const Job = require("../models/Job");
+const path = require("path");
+
 
 // GET: Get logged-in user's jobs
 const getJobs = async (req, res) => {
@@ -140,9 +142,91 @@ const deleteJob = async (req, res) => {
 };
 
 
+
+
+// POST: Upload CV for logged-in user's job
+const uploadJobCV = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select a PDF file"
+            });
+        }
+
+        const job = await Job.findOne({
+            _id: req.params.id,
+            user: req.user.id
+        });
+
+        if (!job) {
+            return res.status(404).json({
+                success: false,
+                message: "Job not found"
+            });
+        }
+
+        job.cvFile = {
+            filename: req.file.filename,
+            originalName: req.file.originalname,
+            path: `uploads/cvs/${req.file.filename}`,
+            uploadedAt: new Date()
+        };
+
+        await job.save();
+
+        res.status(200).json({
+            success: true,
+            message: "CV uploaded successfully",
+            data: job
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+
+// GET: Download CV belonging to logged-in user's job
+const downloadJobCV = async (req, res) => {
+    try {
+        const job = await Job.findOne({
+            _id: req.params.id,
+            user: req.user.id
+        });
+
+        if (!job || !job.cvFile || !job.cvFile.path) {
+            return res.status(404).json({
+                success: false,
+                message: "CV not found"
+            });
+        }
+
+        const filePath = path.resolve(
+            __dirname,
+            "..",
+            job.cvFile.path
+        );
+
+        return res.download(filePath, job.cvFile.originalName);
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+
 module.exports = {
     getJobs,
     createJob,
     updateJob,
-    deleteJob
+    deleteJob,
+    uploadJobCV,
+    downloadJobCV
 };

@@ -35,11 +35,18 @@ const jobSchema = new mongoose.Schema(
         followUpDate: {
             type: Date
         },
-        
+
 
         cvVersion: {
             type: String,
             trim: true
+        },
+
+        cvFile: {
+            filename: String,
+            originalName: String,
+            path: String,
+            uploadedAt: Date
         },
     },
     { timestamps: true }
