@@ -52,9 +52,17 @@ jobs:
 
           echo "No debugger statements found!"
 
+
       - name: Placeholder Content Check
         run: |
-          if grep -RniE --include='*.js' --include='*.jsx' 'lorem ipsum|dummy data|replace me' client/src server; then
+          if grep -RniE \
+            --exclude-dir=node_modules \
+            --exclude-dir=uploads \
+            --exclude-dir=.git \
+            --include='*.js' \
+            --include='*.jsx' \
+            'lorem ipsum|dummy data|replace me' \
+            client/src server; then
             echo "Placeholder content found!"
             exit 1
           fi
