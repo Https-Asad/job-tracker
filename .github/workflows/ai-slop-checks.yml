@@ -1,11 +1,7 @@
 name: AI Slop and Code Quality Checks
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -94,4 +90,3 @@ jobs:
               sys.exit("Emoji found in source/config files.")
           print("No emoji found in source/config files.")
           PY
-

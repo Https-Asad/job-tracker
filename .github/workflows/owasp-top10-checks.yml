@@ -11,6 +11,10 @@ permissions:
   contents: read
 
 jobs:
+  ai-slop-checks:
+    name: AI Slop and Code Quality Checks
+    uses: ./.github/workflows/ai-slop-checks.yml
+
   # OWASP A03: Software Supply Chain Failures
   owasp-a03-dependency-check:
     name: "A03 - OWASP Dependency-Check (SCA)"
