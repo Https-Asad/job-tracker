@@ -1,0 +1,96 @@
+name: AI Slop and Code Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-slop-checks:
+    name: AI Slop and Code Quality Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: AI Slop Code Quality Check
+        run: |
+          echo "Checking TODO, FIXME and console.log..."
+          if grep -RnE 'TODO|FIXME|console\.log\(' client/src server/controllers server/routes; then
+            echo "Code quality issues found!"
+            exit 1
+          fi
+          echo "Code quality check passed!"
+
+      - name: Debugger Statement Check
+        run: |
+          if grep -RnE --include='*.js' --include='*.jsx' 'debugger;' client/src server; then
+            echo "Debugger statements found!"
+            exit 1
+          fi
+          echo "No debugger statements found!"
+
+      - name: Placeholder Content Check
+        run: |
+          if grep -RniE \
+            --exclude-dir=node_modules \
+            --exclude-dir=uploads \
+            --exclude-dir=.git \
+            --include='*.js' \
+            --include='*.jsx' \
+            'lorem ipsum|dummy data|replace me' \
+            client/src server; then
+            echo "Placeholder content found!"
+            exit 1
+          fi
+          echo "No placeholder content found!"
+
+      - name: Setup Python for emoji check
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Reject emoji in source and workflow files
+        run: |
+          python -m pip install --disable-pip-version-check emoji==2.16.0
+          python - <<'PY'
+          from pathlib import Path
+          import emoji
+          import sys
+
+          roots = [Path("client/src"), Path("server"), Path(".github/workflows")]
+          suffixes = {".js", ".jsx", ".ts", ".tsx", ".json", ".yml", ".yaml", ".css", ".html"}
+          ignored_dirs = {"node_modules", "uploads", "dist", "build", "coverage"}
+          found = False
+
+          for root in roots:
+              if not root.exists():
+                  continue
+              for path in root.rglob("*"):
+                  if not path.is_file() or path.suffix.lower() not in suffixes:
+                      continue
+                  if any(part in ignored_dirs for part in path.parts):
+                      continue
+                  if path.name.endswith("-lock.json"):
+                      continue
+                  try:
+                      text = path.read_text(encoding="utf-8")
+                  except UnicodeDecodeError:
+                      continue
+                  for line_number, line in enumerate(text.splitlines(), start=1):
+                      matches = emoji.emoji_list(line)
+                      if matches:
+                          found = True
+                          values = ", ".join(repr(item["emoji"]) for item in matches)
+                          print(f"{path}:{line_number}: emoji found: {values}")
+
+          if found:
+              sys.exit("Emoji found in source/config files.")
+          print("No emoji found in source/config files.")
+          PY
