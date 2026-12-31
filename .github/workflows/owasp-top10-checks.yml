@@ -1,0 +1,148 @@
+﻿name: OWASP Top 10 Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # OWASP A06: Vulnerable and Outdated Components
+  owasp-a06-dependency-check:
+    name: "A06 - OWASP Dependency-Check (SCA)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run OWASP Dependency-Check
+        uses: dependency-check/Dependency-Check_Action@main
+        env:
+          # Optional: add NVD_API_KEY secret in repo settings to avoid NVD rate limits
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        with:
+          project: "Job Tracker"
+          path: "."
+          format: "HTML"
+          out: "reports/dependency-check"
+          args: >
+            --failOnCVSS 7
+            --enableExperimental
+            --exclude "**/node_modules/**"
+            --exclude "**/dist/**"
+            --exclude "**/build/**"
+
+      - name: Upload Dependency-Check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-a06-dependency-check-report
+          path: reports/dependency-check/
+          if-no-files-found: warn
+
+  # OWASP A03: Injection / A01: Broken Access Control (and other code-level issues)
+  owasp-a03-codeql-sast:
+    name: "A03/A01 - CodeQL SAST"
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:javascript-typescript"
+
+  # OWASP A02: Cryptographic Failures / A07: Identification & Authentication Failures (secret exposure)
+  owasp-a02-gitleaks-secrets:
+    name: "A02/A07 - Gitleaks Secret Scan"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # OWASP A05: Security Misconfiguration / A06: Vulnerable Components (filesystem scan)
+  owasp-a05-trivy-scan:
+    name: "A05/A06 - Trivy FS Scan (vuln+misconfig+secrets)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          output: trivy-report.txt
+          skip-dirs: .git,node_modules,server/uploads,client/dist
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-a05-trivy-report
+          path: trivy-report.txt
+          if-no-files-found: warn
+
+  # OWASP A06/A08: Vulnerable Components / Software & Data Integrity (SBOM visibility)
+  owasp-a08-cyclonedx-sbom:
+    name: "A06/A08 - CycloneDX SBOM (OWASP cdxgen)"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies (no scripts)
+        run: |
+          npm ci --prefix server --ignore-scripts
+          npm ci --prefix client --ignore-scripts
+
+      - name: Generate CycloneDX SBOM
+        run: npx --yes @cyclonedx/cdxgen@11.11.0 -r -o bom.json .
+
+      - name: Upload SBOM artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-a08-cyclonedx-sbom
+          path: bom.json
+          if-no-files-found: warn
