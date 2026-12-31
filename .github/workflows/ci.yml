@@ -32,6 +32,35 @@ jobs:
           npm ci
           npm run lint
 
+      - name: AI Slop Code Quality Check
+        run: |
+          echo "Checking TODO, FIXME and console.log..."
+
+          if grep -RnE 'TODO|FIXME|console\.log\(' client/src server/controllers server/routes; then
+            echo "Code quality issues found!"
+            exit 1
+          fi
+
+          echo "Code quality check passed!"
+
+      - name: Debugger Statement Check
+        run: |
+          if grep -RnE --include='*.js' --include='*.jsx' 'debugger;' client/src server; then
+            echo "Debugger statements found!"
+            exit 1
+          fi
+
+          echo "No debugger statements found!"
+
+      - name: Placeholder Content Check
+        run: |
+          if grep -RniE --include='*.js' --include='*.jsx' 'lorem ipsum|dummy data|replace me' client/src server; then
+            echo "Placeholder content found!"
+            exit 1
+          fi
+
+          echo "No placeholder content found!"
+
       - name: Frontend build
         working-directory: client
         run: npm run build
