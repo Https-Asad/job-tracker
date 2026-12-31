@@ -1,0 +1,95 @@
+
+name: OWASP Extended Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # 1. OWASP CycloneDX SBOM Generation
+  owasp-cdxgen-sbom:
+    name: OWASP CycloneDX SBOM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies (no scripts)
+        run: |
+          npm ci --prefix server --ignore-scripts
+          npm ci --prefix client --ignore-scripts
+
+      - name: Generate CycloneDX SBOM
+        run: npx --yes @cyclonedx/cdxgen -r -o bom.json .
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyclonedx-sbom
+          path: bom.json
+
+  # 2. OWASP dep-scan
+  owasp-dep-scan:
+    name: OWASP dep-scan
+    runs-on: ubuntu-latest
+    needs: owasp-cdxgen-sbom
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download SBOM artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cyclonedx-sbom
+
+      - name: Run OWASP dep-scan
+        run: |
+          docker run --rm \
+            -v "$PWD:/app" \
+            ghcr.io/appthreat/dep-scan \
+            --bom /app/bom.json \
+            --reports-dir /app/owasp-reports
+
+      - name: Upload dep-scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-dep-scan-report
+          path: owasp-reports/
+          if-no-files-found: ignore
+
+  # 3. OWASP Dependency-Track
+  owasp-dependency-track:
+    name: OWASP Dependency-Track
+    runs-on: ubuntu-latest
+    needs: owasp-cdxgen-sbom
+    if: ${{ vars.DEPENDENCY_TRACK_HOST != '' }}
+
+    steps:
+      - name: Download SBOM artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cyclonedx-sbom
+
+      - name: Upload SBOM to Dependency-Track
+        uses: DependencyTrack/gh-upload-sbom@v4
+        with:
+          server-hostname: ${{ vars.DEPENDENCY_TRACK_HOST }}
+          api-key: ${{ secrets.DEPENDENCYTRACK_APIKEY }}
+          project-name: Job Tracker
+          project-version: ${{ github.ref_name }}
+          bom-filename: bom.json
+          auto-create: true
