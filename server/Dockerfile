@@ -17,6 +17,8 @@ RUN addgroup -S appgroup && \
 USER appuser
 
 
+USER 101
+
 EXPOSE 5000
 
 CMD ["node", "server.js"]
