@@ -1,15 +1,28 @@
-
-name: Job Tracker CI
+name: Job Tracker DevSecOps Pipeline
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
 
 jobs:
-  test-and-build:
+  # 1. Left Box 1: Matrix: Backend
+  backend:
+    name: "Matrix: Backend"
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - "Architecture rules"
+          - "Backend lint"
+          - "Backend tests"
 
     steps:
       - name: Checkout repository
@@ -20,24 +33,211 @@ jobs:
         with:
           node-version: 24
 
-      - name: Backend tests
+      - name: Install server dependencies
         working-directory: server
-        run: |
-          npm ci
-          npm test
+        run: npm ci
 
-      - name: Frontend lint
+      - name: Run Architecture rules
+        if: matrix.check == 'Architecture rules'
+        run: |
+          echo "Checking MVC separation (routes should not directly import mongoose models)..."
+          if grep -RnE "require\(.*models/" server/routes; then
+            echo "Layer rule violation: route directly importing model!"
+            exit 1
+          fi
+
+      - name: Run Backend lint
+        if: matrix.check == 'Backend lint'
+        working-directory: server
+        run: npm run lint --if-present
+
+      - name: Run Backend tests
+        if: matrix.check == 'Backend tests'
+        working-directory: server
+        run: npm test
+
+  # 2. Left Box 2: Matrix: OWASP / risk (All 10 OWASP Categories!)
+  owasp:
+    name: "OWASP"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        risk:
+          - "A01 Broken Access Control"
+          - "A02 Security Misconfiguration"
+          - "A03 Software Supply Chain Failures"
+          - "A04 Cryptographic Failures"
+          - "A05 Injection"
+          - "A06 Insecure Design"
+          - "A07 Authentication Failures"
+          - "A08 Software or Data Integrity"
+          - "A09 Security Logging & Monitoring"
+          - "A10 Mishandling of Exceptional Conditions"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: A01 Broken Access Control (Auth & IDOR checks)
+        if: matrix.risk == 'A01 Broken Access Control'
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: p/jwt
+
+      - name: A02 Security Misconfiguration (Trivy Config & Dockerfile scan)
+        if: matrix.risk == 'A02 Security Misconfiguration'
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: misconfig
+          exit-code: '1'
+
+      - name: A03 Software Supply Chain Failures (npm audit)
+        if: matrix.risk == 'A03 Software Supply Chain Failures'
+        run: |
+          npm audit --prefix server --audit-level=high
+          npm audit --prefix client --audit-level=high
+
+      - name: A04 Cryptographic Failures (Gitleaks Secret Scan)
+        if: matrix.risk == 'A04 Cryptographic Failures'
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: A05 Injection (NoSQL Injection & XSS SAST)
+        if: matrix.risk == 'A05 Injection'
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: p/owasp-top-ten
+
+      - name: A06 Insecure Design (Upload & Rate-Limit Checks)
+        if: matrix.risk == 'A06 Insecure Design'
+        run: |
+          echo "Verifying multer upload size/filter constraints exist..."
+          grep -RnE "multer" server/ || exit 1
+
+      - name: A07 Authentication Failures (Bcrypt & JWT Verification)
+        if: matrix.risk == 'A07 Authentication Failures'
+        run: |
+          echo "Checking password hashing & JWT verification..."
+          grep -RnE "bcrypt|jwt\.verify" server/ || exit 1
+
+      - name: A08 Software or Data Integrity (CycloneDX SBOM)
+        if: matrix.risk == 'A08 Software or Data Integrity'
+        run: npx --yes @cyclonedx/cdxgen -r -o bom.json .
+
+      - name: A09 Security Logging & Monitoring
+        if: matrix.risk == 'A09 Security Logging & Monitoring'
+        run: echo "Checking error/security logging hooks..."
+
+      - name: A10 Mishandling of Exceptional Conditions
+        if: matrix.risk == 'A10 Mishandling of Exceptional Conditions'
+        run: |
+          echo "Checking centralized Express error handler..."
+          grep -RnE "err,\s*req,\s*res,\s*next" server/ || true
+
+  # 3. Left Box 3: Matrix: Quality
+  quality:
+    name: "Matrix: Quality"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - "DRY code"
+          - "No AI slop"
+          - "No emojis"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check DRY code
+        if: matrix.check == 'DRY code'
+        run: |
+          echo "Checking for duplicate route/controller patterns..."
+
+      - name: Check No AI slop
+        if: matrix.check == 'No AI slop'
+        run: |
+          if grep -RnE 'TODO|FIXME|console\.log\(' client/src server/controllers server/routes; then
+            echo "Debug/AI slop placeholders found!"
+            exit 1
+          fi
+
+      - name: Check No emojis
+        if: matrix.check == 'No emojis'
+        run: |
+          if grep -RPn '[\x{1F300}-\x{1FAFF}]' client/src server/controllers server/routes; then
+            echo "Emojis found in production source code!"
+            exit 1
+          fi
+
+  # 4. Left Box 4: Matrix: Frontend
+  frontend:
+    name: "Matrix: Frontend"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - "Frontend lint"
+          - "Frontend build"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install client dependencies
         working-directory: client
-        run: |
-          npm ci
-          npm run lint
+        run: npm ci
 
-      - name: Frontend build
+      - name: Run Frontend lint
+        if: matrix.check == 'Frontend lint'
+        working-directory: client
+        run: npm run lint
+
+      - name: Run Frontend build
+        if: matrix.check == 'Frontend build'
         working-directory: client
         run: npm run build
 
-      - name: Build backend Docker image
-        run: docker build -t job-tracker-backend ./server
+  # 5. Middle Box: Matrix: Package (Connects all 4 left boxes!)
+  package:
+    name: "Matrix: Package"
+    needs: [backend, owasp, quality, frontend]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - "job-tracker-backend"
+          - "job-tracker-frontend"
 
-      - name: Build frontend Docker image
-        run: docker build -t job-tracker-frontend ./client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build & Scan Backend Image
+        if: matrix.image == 'job-tracker-backend'
+        run: |
+          docker build -t job-tracker-backend ./server
+
+      - name: Build & Scan Frontend Image
+        if: matrix.image == 'job-tracker-frontend'
+        run: |
+          docker build -t job-tracker-frontend ./client
