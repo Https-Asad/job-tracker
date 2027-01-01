@@ -1,4 +1,4 @@
-name: Job Tracker DevSecOps Pipeline
+﻿name: Job Tracker DevSecOps Pipeline
 
 on:
   push:
@@ -22,7 +22,8 @@ jobs:
         check:
           - "Architecture rules"
           - "Backend lint"
-          - "Backend tests"
+          - "Regression tests"
+          - "Smoke tests"
 
     steps:
       - name: Checkout repository
@@ -51,10 +52,15 @@ jobs:
         working-directory: server
         run: npm run lint --if-present
 
-      - name: Run Backend tests
-        if: matrix.check == 'Backend tests'
+      - name: Run Regression tests
+        if: matrix.check == 'Regression tests'
         working-directory: server
-        run: npm test
+        run: npm test -- --runTestsByPath tests/jobTracker.test.js
+
+      - name: Run Smoke tests
+        if: matrix.check == 'Smoke tests'
+        working-directory: server
+        run: npm test -- --runTestsByPath tests/smoke.test.js
 
   # 2. Left Box 2: Matrix: OWASP / risk (All 10 OWASP Categories!)
   owasp:
@@ -241,3 +247,4 @@ jobs:
         if: matrix.image == 'job-tracker-frontend'
         run: |
           docker build -t job-tracker-frontend ./client
+
