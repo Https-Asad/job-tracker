@@ -56,7 +56,9 @@ describe("Job Controller Tests", () => {
             user: { id: "user123" },
             body: {
                 company: "Systems Limited",
-                position: "MERN Developer"
+                position: "MERN Developer",
+                location: "Karachi",
+                followUpDate: "2027-01-15"
             }
         };
 
