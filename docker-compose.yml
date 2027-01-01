@@ -1,6 +1,7 @@
 
 services:
   backend:
+    image: job-tracker-backend:latest
     build: ./server
     container_name: job-tracker-backend
     ports:
@@ -14,6 +15,7 @@ services:
     restart: unless-stopped
 
   frontend:
+    image: job-tracker-frontend:latest
     build: ./client
     container_name: job-tracker-frontend
     ports:

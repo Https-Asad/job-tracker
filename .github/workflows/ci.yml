@@ -248,3 +248,44 @@ jobs:
         run: |
           docker build -t job-tracker-frontend ./client
 
+
+  deploy:
+    name: "Deploy (WSL Self-Hosted)"
+    needs: [package]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Write server env from GitHub Secret
+        env:
+          ENV_DOCKER_CONTENT: ${{ secrets.SERVER_ENV_DOCKER }}
+        run: |
+          test -n "$ENV_DOCKER_CONTENT"
+          printf "%s\n" "$ENV_DOCKER_CONTENT" > ./server/.env.docker
+          chmod 600 ./server/.env.docker
+      - name: Tag current images for rollback
+        run: |
+          docker image inspect job-tracker-backend:latest >/dev/null 2>&1 && docker tag job-tracker-backend:latest job-tracker-backend:prev || true
+          docker image inspect job-tracker-frontend:latest >/dev/null 2>&1 && docker tag job-tracker-frontend:latest job-tracker-frontend:prev || true
+      - name: Build and start services
+        run: |
+          docker compose build --pull
+          docker compose up -d --remove-orphans
+      - name: Health check and rollback on failure
+        run: |
+          HEALTHY=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -sf http://127.0.0.1:5000/health >/dev/null && curl -sf http://127.0.0.1:5000/api/health >/dev/null; then
+              HEALTHY=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$HEALTHY" -ne 1 ]; then
+            echo "Health check failed; rolling back..."
+            docker image inspect job-tracker-backend:prev >/dev/null 2>&1 && docker tag job-tracker-backend:prev job-tracker-backend:latest || true
+            docker image inspect job-tracker-frontend:prev >/dev/null 2>&1 && docker tag job-tracker-frontend:prev job-tracker-frontend:latest || true
+            docker compose up -d --no-build --remove-orphans
+            exit 1
+          fi
