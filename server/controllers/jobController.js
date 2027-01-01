@@ -28,12 +28,13 @@ const createJob = async (req, res) => {
     try {
         const { company, position, status, location, followUpDate, cvVersion } = req.body;
 
-        if (!company || !position) {
-            return res.status(400).json({
-                success: false,
-                message: "Company and position are required"
-            });
-        }
+      if (!company?.trim() || !position?.trim() ||
+    !location?.trim() || !followUpDate) {
+    return res.status(400).json({
+        success: false,
+        message: "Company, position, location and follow-up date are required"
+    });
+}
 
         const job = await Job.create({
             company,

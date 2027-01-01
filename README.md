@@ -9,6 +9,8 @@ Job Tracker is a web application that helps users manage their job applications 
 - Create, view, update, and delete job applications
 - Track application status
 - Record follow-up dates
+- Upload CVs in PDF format
+- Download uploaded CVs
 - Track CV versions
 - User-specific data access
 
