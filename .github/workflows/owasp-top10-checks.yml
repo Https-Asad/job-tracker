@@ -1,4 +1,4 @@
-﻿name: OWASP Top 10 Security Scans
+﻿name: OWASP Top 10 and AI Slop Checks
 
 on:
   push:
@@ -12,14 +12,18 @@ permissions:
 
 jobs:
 
-  # OWASP A03: Software Supply Chain Failures
-  owasp-a03-dependency-check:
-    name: "A03 - OWASP Dependency-Check (SCA)"
+  owasp-security-scans:
+    name: OWASP Top 10 Checks
     runs-on: ubuntu-latest
-
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Run OWASP Dependency-Check
         uses: dependency-check/Dependency-Check_Action@main
@@ -47,20 +51,8 @@ jobs:
           if-no-files-found: warn
 
   # OWASP A01: Broken Access Control / A05: Injection (general SAST coverage)
-  owasp-a01-a05-codeql-sast:
-    name: "A01/A05 - CodeQL SAST"
-    runs-on: ubuntu-latest
-
-    permissions:
-      actions: read
-      contents: read
-      security-events: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Initialize CodeQL
+        if: always()
         uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
@@ -68,36 +60,21 @@ jobs:
           queries: security-extended
 
       - name: Perform CodeQL Analysis
+        if: always()
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:javascript-typescript"
 
   # OWASP A04: Cryptographic Failures (secret exposure)
-  owasp-a04-gitleaks-secrets:
-    name: "A04 - Gitleaks Secret Scan"
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - name: Run Gitleaks secret scan
+        if: always()
         uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # OWASP A02: Security Misconfiguration / A03: Software Supply Chain Failures
-  owasp-a02-trivy-scan:
-    name: "A02/A03 - Trivy FS Scan (vuln+misconfig+secrets)"
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Run Trivy filesystem scan
+        if: always()
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
@@ -119,25 +96,20 @@ jobs:
           if-no-files-found: warn
 
   # SBOM inventory used by the A03 dep-scan and optional Dependency-Track upload.
-  owasp-a08-cyclonedx-sbom:
-    name: "CycloneDX SBOM inventory"
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
       - name: Setup Node.js
+        if: always()
         uses: actions/setup-node@v4
         with:
           node-version: 24
 
       - name: Install dependencies (no scripts)
+        if: always()
         run: |
           npm ci --prefix server --ignore-scripts
           npm ci --prefix client --ignore-scripts
 
       - name: Generate CycloneDX SBOM
+        if: always()
         run: npx --yes @cyclonedx/cdxgen@11.11.0 -r -o bom.json .
 
       - name: Upload SBOM artifact
@@ -148,18 +120,8 @@ jobs:
           if-no-files-found: warn
 
   # OWASP A03: Software Supply Chain Failures
-  owasp-a03-dep-scan:
-    name: "A03 - OWASP dep-scan"
-    runs-on: ubuntu-latest
-    needs: owasp-a08-cyclonedx-sbom
-
-    steps:
-      - name: Download SBOM artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: owasp-a08-cyclonedx-sbom
-
       - name: Run OWASP dep-scan
+        if: always()
         run: |
           docker run --rm \
             -v "$PWD:/app" \
@@ -176,19 +138,8 @@ jobs:
           if-no-files-found: ignore
 
   # Optional upload to a configured Dependency-Track instance; this is not a separate scanner.
-  owasp-dependency-track:
-    name: Dependency-Track SBOM upload
-    runs-on: ubuntu-latest
-    needs: owasp-a08-cyclonedx-sbom
-    if: ${{ vars.DEPENDENCY_TRACK_HOST != '' }}
-
-    steps:
-      - name: Download SBOM artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: owasp-a08-cyclonedx-sbom
-
       - name: Upload SBOM to Dependency-Track
+        if: ${{ always() && vars.DEPENDENCY_TRACK_HOST != '' }}
         uses: DependencyTrack/gh-upload-sbom@v4
         with:
           server-hostname: ${{ vars.DEPENDENCY_TRACK_HOST }}
@@ -197,3 +148,88 @@ jobs:
           project-version: ${{ github.ref_name }}
           bom-filename: bom.json
           auto-create: true
+
+  ai-slop-checks:
+    name: AI Slop and Code Quality Checks
+    runs-on: ubuntu-latest
+    needs: owasp-security-scans
+    if: always()
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: AI Slop Code Quality Check
+        run: |
+          echo "Checking TODO, FIXME and console.log..."
+          if grep -RnE 'TODO|FIXME|console\.log\(' client/src server/controllers server/routes; then
+            echo "Code quality issues found!"
+            exit 1
+          fi
+          echo "Code quality check passed!"
+
+      - name: Debugger Statement Check
+        run: |
+          if grep -RnE --include='*.js' --include='*.jsx' 'debugger;' client/src server; then
+            echo "Debugger statements found!"
+            exit 1
+          fi
+          echo "No debugger statements found!"
+
+      - name: Placeholder Content Check
+        run: |
+          if grep -RniE \
+            --exclude-dir=node_modules \
+            --exclude-dir=uploads \
+            --exclude-dir=.git \
+            --include='*.js' \
+            --include='*.jsx' \
+            'lorem ipsum|dummy data|replace me' \
+            client/src server; then
+            echo "Placeholder content found!"
+            exit 1
+          fi
+          echo "No placeholder content found!"
+
+      - name: Setup Python for emoji check
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Reject emoji in source and workflow files
+        run: |
+          python -m pip install --disable-pip-version-check emoji==2.16.0
+          python - <<'PY'
+          from pathlib import Path
+          import emoji
+          import sys
+
+          roots = [Path("client/src"), Path("server"), Path(".github/workflows")]
+          suffixes = {".js", ".jsx", ".ts", ".tsx", ".json", ".yml", ".yaml", ".css", ".html"}
+          ignored_dirs = {"node_modules", "uploads", "dist", "build", "coverage"}
+          found = False
+
+          for root in roots:
+              if not root.exists():
+                  continue
+              for path in root.rglob("*"):
+                  if not path.is_file() or path.suffix.lower() not in suffixes:
+                      continue
+                  if any(part in ignored_dirs for part in path.parts):
+                      continue
+                  if path.name.endswith("-lock.json"):
+                      continue
+                  try:
+                      text = path.read_text(encoding="utf-8")
+                  except UnicodeDecodeError:
+                      continue
+                  for line_number, line in enumerate(text.splitlines(), start=1):
+                      matches = emoji.emoji_list(line)
+                      if matches:
+                          found = True
+                          values = ", ".join(repr(item["emoji"]) for item in matches)
+                          print(f"{path}:{line_number}: emoji found: {values}")
+
+          if found:
+              sys.exit("Emoji found in source/config files.")
+          print("No emoji found in source/config files.")
+          PY
