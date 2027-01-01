@@ -19,5 +19,5 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/jobs", jobRoutes);
 app.use("/api/auth", authRoutes);
-
+// Select * from users
 module.exports = app;
