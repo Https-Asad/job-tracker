@@ -248,7 +248,6 @@ jobs:
         run: |
           docker build -t job-tracker-frontend ./client
 
-
   deploy:
     name: "Deploy (WSL Self-Hosted)"
     needs: [package]
@@ -257,6 +256,7 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Write server env from GitHub Secret
         env:
           ENV_DOCKER_CONTENT: ${{ secrets.SERVER_ENV_DOCKER }}
@@ -264,14 +264,17 @@ jobs:
           test -n "$ENV_DOCKER_CONTENT"
           printf "%s\n" "$ENV_DOCKER_CONTENT" > ./server/.env.docker
           chmod 600 ./server/.env.docker
+
       - name: Tag current images for rollback
         run: |
           docker image inspect job-tracker-backend:latest >/dev/null 2>&1 && docker tag job-tracker-backend:latest job-tracker-backend:prev || true
           docker image inspect job-tracker-frontend:latest >/dev/null 2>&1 && docker tag job-tracker-frontend:latest job-tracker-frontend:prev || true
+
       - name: Build and start services
         run: |
           docker compose build --pull
           docker compose up -d --remove-orphans
+
       - name: Health check and rollback on failure
         run: |
           HEALTHY=0
