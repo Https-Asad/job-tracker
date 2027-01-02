@@ -1,11 +1,10 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
 
 const Login = () => {
     const navigate = useNavigate();
-    const { login, loading } = useAuth();
+    const { user, login, loading } = useAuth();
 
     const [formData, setFormData] = useState({
         email: "",
@@ -14,11 +13,17 @@ const Login = () => {
 
     const [error, setError] = useState("");
 
+    useEffect(() => {
+        if (user) {
+            navigate("/dashboard", { replace: true });
+        }
+    }, [user, navigate]);
+
     const handleChange = (e) => {
-        setFormData({
-            ...formData,
+        setFormData((previous) => ({
+            ...previous,
             [e.target.name]: e.target.value
-        });
+        }));
     };
 
     const handleSubmit = async (e) => {
@@ -27,10 +32,10 @@ const Login = () => {
 
         try {
             await login(formData);
-            navigate("/dashboard");
-        } catch (error) {
+            navigate("/dashboard", { replace: true });
+        } catch (err) {
             setError(
-                error.response?.data?.message ||
+                err.response?.data?.message ||
                 "Login failed. Please check your credentials."
             );
         }
@@ -56,7 +61,10 @@ const Login = () => {
                 </div>
 
                 {error && (
-                    <div className="bg-red-50 text-red-700 p-3 rounded-xl text-sm mb-4">
+                    <div
+                        role="alert"
+                        className="bg-red-50 text-red-700 p-3 rounded-xl text-sm mb-4"
+                    >
                         {error}
                     </div>
                 )}
@@ -64,34 +72,46 @@ const Login = () => {
                 <form onSubmit={handleSubmit} className="space-y-5">
 
                     <div>
-                        <label className="block text-sm font-medium text-[#332D29] mb-2">
+                        <label
+                            htmlFor="email"
+                            className="block text-sm font-medium text-[#332D29] mb-2"
+                        >
                             Email Address
                         </label>
 
                         <input
+                            id="email"
                             type="email"
                             name="email"
+                            autoComplete="email"
                             value={formData.email}
                             onChange={handleChange}
                             placeholder="you@example.com"
+                            disabled={loading}
                             required
-                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10"
+                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10 disabled:opacity-60"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-[#332D29] mb-2">
+                        <label
+                            htmlFor="password"
+                            className="block text-sm font-medium text-[#332D29] mb-2"
+                        >
                             Password
                         </label>
 
                         <input
+                            id="password"
                             type="password"
                             name="password"
+                            autoComplete="current-password"
                             value={formData.password}
                             onChange={handleChange}
                             placeholder="Enter your password"
+                            disabled={loading}
                             required
-                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10"
+                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10 disabled:opacity-60"
                         />
                     </div>
 
@@ -106,7 +126,7 @@ const Login = () => {
                 </form>
 
                 <p className="text-center text-sm text-[#82786E] mt-7">
-                    Don't have an account?{" "}
+                    Don&apos;t have an account?{" "}
                     <Link
                         to="/register"
                         className="text-[#254D3C] font-semibold hover:underline"

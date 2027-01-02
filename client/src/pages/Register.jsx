@@ -1,9 +1,12 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { registerUser } from "../services/authService";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import useAuth from "../hooks/useAuth";
 
 const Register = () => {
+    const navigate = useNavigate();
+    const { user } = useAuth();
+
     const [formData, setFormData] = useState({
         name: "",
         email: "",
@@ -14,11 +17,17 @@ const Register = () => {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
+    useEffect(() => {
+        if (user) {
+            navigate("/dashboard", { replace: true });
+        }
+    }, [user, navigate]);
+
     const handleChange = (e) => {
-        setFormData({
-            ...formData,
+        setFormData((previous) => ({
+            ...previous,
             [e.target.name]: e.target.value
-        });
+        }));
     };
 
     const handleSubmit = async (e) => {
@@ -29,9 +38,13 @@ const Register = () => {
         setLoading(true);
 
         try {
-            await registerUser(formData);
+            await registerUser({
+                name: formData.name.trim(),
+                email: formData.email.trim(),
+                password: formData.password
+            });
 
-            setSuccess("Account created successfully! You can now login.");
+            setSuccess("Account created successfully! Redirecting to sign in...");
 
             setFormData({
                 name: "",
@@ -39,9 +52,12 @@ const Register = () => {
                 password: ""
             });
 
-        } catch (error) {
+            window.setTimeout(() => {
+                navigate("/login");
+            }, 1500);
+        } catch (err) {
             setError(
-                error.response?.data?.message ||
+                err.response?.data?.message ||
                 "Registration failed. Please try again."
             );
         } finally {
@@ -69,65 +85,95 @@ const Register = () => {
                 </div>
 
                 {error && (
-                    <div className="bg-red-50 text-red-700 p-3 rounded-xl text-sm mb-4">
+                    <div
+                        role="alert"
+                        className="bg-red-50 text-red-700 p-3 rounded-xl text-sm mb-4"
+                    >
                         {error}
                     </div>
                 )}
 
                 {success && (
-                    <div className="bg-green-50 text-green-800 p-3 rounded-xl text-sm mb-4">
-                        {success}
+                    <div
+                        role="status"
+                        className="bg-green-50 text-green-800 p-3 rounded-xl text-sm mb-4"
+                    >
+                        {success}{" "}
+                        <Link
+                            to="/login"
+                            className="font-semibold underline ml-1"
+                        >
+                            Sign in now
+                        </Link>
                     </div>
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
 
                     <div>
-                        <label className="block text-sm font-medium text-[#332D29] mb-2">
+                        <label
+                            htmlFor="name"
+                            className="block text-sm font-medium text-[#332D29] mb-2"
+                        >
                             Full Name
                         </label>
 
                         <input
+                            id="name"
                             type="text"
                             name="name"
+                            autoComplete="name"
                             value={formData.name}
                             onChange={handleChange}
                             placeholder="Enter your name"
+                            disabled={loading}
                             required
-                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10"
+                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10 disabled:opacity-60"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-[#332D29] mb-2">
+                        <label
+                            htmlFor="email"
+                            className="block text-sm font-medium text-[#332D29] mb-2"
+                        >
                             Email Address
                         </label>
 
                         <input
+                            id="email"
                             type="email"
                             name="email"
+                            autoComplete="email"
                             value={formData.email}
                             onChange={handleChange}
                             placeholder="you@example.com"
+                            disabled={loading}
                             required
-                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10"
+                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10 disabled:opacity-60"
                         />
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-[#332D29] mb-2">
+                        <label
+                            htmlFor="password"
+                            className="block text-sm font-medium text-[#332D29] mb-2"
+                        >
                             Password
                         </label>
 
                         <input
+                            id="password"
                             type="password"
                             name="password"
+                            autoComplete="new-password"
                             value={formData.password}
                             onChange={handleChange}
-                            placeholder="Create a password"
+                            placeholder="Create a password (min 6 chars)"
+                            disabled={loading}
                             required
                             minLength={6}
-                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10"
+                            className="w-full px-4 py-3 rounded-xl border border-[#E5DED3] bg-[#FCFAF7] text-[#332D29] outline-none focus:border-[#254D3C] focus:ring-2 focus:ring-[#254D3C]/10 disabled:opacity-60"
                         />
                     </div>
 
