@@ -19,7 +19,7 @@ const Navbar = () => {
 
     return (
         <nav className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E9E3D9]">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
 
                 <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-[#254D3C] rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-sm">
@@ -28,7 +28,7 @@ const Navbar = () => {
 
                     <div>
                         <h1 className="text-lg font-bold tracking-tight text-[#254D3C]">
-                            JobTrackerr
+                            JobTracker
                         </h1>
 
                         <p className="text-[10px] text-[#948A80] tracking-widest uppercase">
@@ -45,11 +45,11 @@ const Navbar = () => {
                         </div>
 
                         <div className="hidden sm:block leading-tight">
-                            <p className="text-sm font-semibold text-[#332D29] max-w-[160px] truncate">
+                            <p className="text-sm font-semibold text-[#332D29] max-w-40 truncate">
                                 {displayName}
                             </p>
 
-                            <p className="text-[11px] text-[#948A80] max-w-[180px] truncate">
+                            <p className="text-[11px] text-[#948A80] max-w-45 truncate">
                                 {user?.email || "Personal Workspace"}
                             </p>
                         </div>
