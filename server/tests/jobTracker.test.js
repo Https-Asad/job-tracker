@@ -115,7 +115,8 @@ describe("Job Controller Tests", () => {
         expect(Job.findOneAndUpdate).toHaveBeenCalledWith(
             {
                 _id: "job123",
-                user: "userB"
+                user: "userB",
+                status: { $ne: "Rejected" }
             },
             { status: "Offer" },
             expect.objectContaining({
@@ -125,6 +126,27 @@ describe("Job Controller Tests", () => {
         );
 
         expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    test("Should prevent editing a rejected application", async () => {
+        const req = {
+            user: { id: "user123" },
+            params: { id: "job123" },
+            body: { status: "Interview" }
+        };
+
+        const res = mockResponse();
+
+        Job.findOneAndUpdate.mockResolvedValue(null);
+        Job.findOne.mockResolvedValue({ status: "Rejected" });
+
+        await updateJob(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(409);
+        expect(res.json).toHaveBeenCalledWith({
+            success: false,
+            message: "Rejected applications cannot be edited"
+        });
     });
 
     test("Should prevent one user from deleting another user's job", async () => {

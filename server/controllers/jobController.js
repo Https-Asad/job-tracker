@@ -28,13 +28,12 @@ const createJob = async (req, res) => {
     try {
         const { company, position, status, location, followUpDate, cvVersion } = req.body;
 
-      if (!company?.trim() || !position?.trim() ||
-    !location?.trim() || !followUpDate) {
-    return res.status(400).json({
-        success: false,
-        message: "Company, position, location and follow-up date are required"
-    });
-}
+        if (!company?.trim() || !position?.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Company and position are required"
+            });
+        }
 
         const job = await Job.create({
             company,
@@ -84,7 +83,8 @@ const updateJob = async (req, res) => {
         const job = await Job.findOneAndUpdate(
             {
                 _id: req.params.id,
-                user: req.user.id
+                user: req.user.id,
+                status: { $ne: "Rejected" }
             },
               updates,
             {
@@ -94,6 +94,18 @@ const updateJob = async (req, res) => {
         );
 
         if (!job) {
+            const existingJob = await Job.findOne({
+                _id: req.params.id,
+                user: req.user.id
+            });
+
+            if (existingJob?.status === "Rejected") {
+                return res.status(409).json({
+                    success: false,
+                    message: "Rejected applications cannot be edited"
+                });
+            }
+
             return res.status(404).json({
                 success: false,
                 message: "Job not found"
@@ -164,6 +176,13 @@ const uploadJobCV = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Job not found"
+            });
+        }
+
+        if (job.status === "Rejected") {
+            return res.status(409).json({
+                success: false,
+                message: "Rejected applications cannot be edited"
             });
         }
 

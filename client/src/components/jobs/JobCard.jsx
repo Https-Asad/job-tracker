@@ -60,12 +60,14 @@ const JobCard = ({ job, onEdit, onDelete }) => {
                     {job.status}
                 </span>
 
-                <button
-                    onClick={() => onEdit(job)}
-                    className="text-sm font-semibold text-[#254D3C] border border-[#254D3C] px-4 py-2 rounded-lg hover:bg-[#254D3C]/5"
-                >
-                    Edit
-                </button>
+                {job.status !== "Rejected" && (
+                    <button
+                        onClick={() => onEdit(job)}
+                        className="text-sm font-semibold text-[#254D3C] border border-[#254D3C] px-4 py-2 rounded-lg hover:bg-[#254D3C]/5"
+                    >
+                        Edit
+                    </button>
+                )}
 
                 <button
                     onClick={() => onDelete(job._id)}
