@@ -28,7 +28,7 @@ const Navbar = () => {
 
                     <div>
                         <h1 className="text-lg font-bold tracking-tight text-[#254D3C]">
-                            JobTracker
+                            JobTrackerr
                         </h1>
 
                         <p className="text-[10px] text-[#948A80] tracking-widest uppercase">
