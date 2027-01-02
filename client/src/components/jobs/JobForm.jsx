@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
     createJob,
     updateJob,
@@ -32,16 +32,7 @@ const JobForm = ({ onJobAdded, onJobUpdated, onClose, editingJob }) => {
 
     const fileInputRef = useRef(null);
 
-    useEffect(() => {
-        setFormData(buildInitialFormData(editingJob));
-        setSavedJobId(editingJob?._id || null);
-        setFile(null);
-        setError("");
 
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
-    }, [editingJob]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -118,8 +109,8 @@ const JobForm = ({ onJobAdded, onJobUpdated, onClose, editingJob }) => {
                     onJobUpdated(savedJob);
 
                     setError(
-                        "Application saved, but CV upload failed. " +
-                        "Please try uploading the CV again."
+                        uploadError?.response?.data?.message ||
+                        "Application saved, but CV upload failed."
                     );
 
                     return;

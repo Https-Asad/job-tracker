@@ -166,6 +166,7 @@ const Dashboard = () => {
                 {showForm && (
                     <div ref={formSectionRef} className="scroll-mt-24">
                         <JobForm
+                            key={editingJob?._id || "new"}
                             onJobAdded={handleJobAdded}
                             onJobUpdated={handleJobUpdated}
                             onClose={handleCloseForm}
